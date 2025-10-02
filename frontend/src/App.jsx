@@ -747,7 +747,7 @@ export default function App() {
               />
             </div>
 
-            <div className="form-section">
+            {/*<div className="form-section">
               <label className="form-label">Department</label>
               <select
                 value={newUser.department_id}
@@ -759,7 +759,7 @@ export default function App() {
                 <option value={3}>Compliance</option>
                 <option value={4}>Risk</option>
               </select>
-            </div>
+            </div>*/}
 
             <div className="modal-buttons">
               <button onClick={handleCancelUserModal} className="btn-cancel">

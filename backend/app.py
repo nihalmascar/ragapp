@@ -12,9 +12,8 @@ from chromadb.utils import embedding_functions
 from PyPDF2 import PdfReader
 
 # To serve uploaded files
-from fastapi.staticfiles import StaticFiles
+from fastapi.staticfiles import StaticFiles # NEW
 
-# Add after app initialization
 # ----------------------------
 # CONFIG
 # ----------------------------
@@ -38,6 +37,24 @@ collection = chroma_client.get_or_create_collection(
 )
 
 # --- FastAPI setup ---
+#def migrate_database():
+#    conn = sqlite3.connect(DB_FILE)
+#    cur = conn.cursor()
+#    
+#    try:
+#        # Check if columns exist, if not add them
+#        cur.execute("ALTER TABLE documents ADD COLUMN start_date DATE")
+#        cur.execute("ALTER TABLE documents ADD COLUMN end_date DATE")
+#        print("Added start_date and end_date columns")
+#    except sqlite3.OperationalError:
+#        print("Columns already exist or migration not needed")
+#    
+#    conn.commit()
+#    conn.close()
+#
+## Call this once before starting the app
+#migrate_database()
+
 app = FastAPI(title="RAG + Ollama API (Team Integrated)")
 app.add_middleware(
     CORSMiddleware,
@@ -46,25 +63,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
+app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads") # What does this mean?
 
-def migrate_database():
-    conn = sqlite3.connect(DB_FILE)
-    cur = conn.cursor()
-    
-    try:
-        # Check if columns exist, if not add them
-        cur.execute("ALTER TABLE documents ADD COLUMN start_date DATE")
-        cur.execute("ALTER TABLE documents ADD COLUMN end_date DATE")
-        print("Added start_date and end_date columns")
-    except sqlite3.OperationalError:
-        print("Columns already exist or migration not needed")
-    
-    conn.commit()
-    conn.close()
 
-# Call this once before starting the app
-migrate_database()
 # --- DB connection helper ---
 def get_db():
     conn = sqlite3.connect(DB_FILE, check_same_thread=False)
@@ -273,9 +274,9 @@ def query_ollama(prompt: str, model: str = "llama3") -> str:
 async def upload_pdf(
     file: UploadFile, 
     dept_id: int = Form(...),
-    file_heading: str = Form(...),
-    start_date: str = Form(...),
-    end_date: str = Form(...),
+    file_heading: str = Form(...),                   # NEW
+    start_date: str = Form(...),                     # NEW       
+    end_date: str = Form(...),                       # NEW
     db: sqlite3.Connection = Depends(get_db)
 ):
     file_path = os.path.join(UPLOAD_DIR, file.filename)
@@ -286,13 +287,7 @@ async def upload_pdf(
     text = extract_pdf_text(file_path)
     chunks = simple_split_text(text, chunk_size=500, overlap=50)
 
-    ids = [f"{dept_id}_{file.filename}_{i}" for i in range(len(chunks))]
-    metadatas = [{"department_id": dept_id, "filename": file.filename}] * len(chunks)
-
-    # Insert in batches
-    add_in_batches(collection, ids, chunks, metadatas)
-
-    # Log in DB with new fields
+    # INSERT TO DB FIRST
     cursor = db.cursor()
     cursor.execute(
         """INSERT INTO documents(department_id, file_heading, filename, start_date, end_date, uploaded_by_user_id) 
@@ -300,13 +295,23 @@ async def upload_pdf(
         (dept_id, file_heading, file.filename, start_date, end_date, 1),
     )
     db.commit()
+    #doc_id = cursor.lastrowid
+
+    # NOW add to Chroma with doc_id and explicit int type
+    #import uuid
+    #batch_id = str(uuid.uuid4())[:8]
+    #ids = [f"dept{dept_id}_doc{doc_id}_{batch_id}_{i}" for i in range(len(chunks))]
+    #metadatas = [{"department_id": int(dept_id), "document_id": int(doc_id), "filename": file.filename}] * len(chunks)
     
-    doc_id = cursor.lastrowid
+    ids = [f"{dept_id}_{file.filename}_{i}" for i in range(len(chunks))]
+    metadatas = [{"department_id": dept_id, "filename": file.filename}] * len(chunks)
+
+    add_in_batches(collection, ids, chunks, metadatas)
 
     return {
         "status": "success", 
         "message": f"{file_heading} stored under dept {dept_id}",
-        "id": doc_id
+        #"id": doc_id
     }
 
 @app.get("/files")
@@ -412,15 +417,22 @@ async def chat(
         raise HTTPException(status_code=404, detail=f"Session {session_id} not found in dept {dept_id}")
 
     # Query Chroma
-    metadata_filter = {"department_id": dept_id}
-    results = collection.query(query_texts=[query], n_results=3, where=metadata_filter)
-
+    metadata_filter = {"department_id": int(dept_id)}
+    results = collection.query(
+        query_texts=[query], 
+        n_results=2,  # Increased from 3 for better results
+        where=metadata_filter
+    )
     context = results["documents"][0] if results["documents"] else []
     source_docs = results["metadatas"][0] if results["metadatas"] else []
 
-    context_text = " ".join(context) if context else "No relevant context found."
-    prompt = f"Answer the following based only on the context:\n\nContext:\n{context_text}\n\nQuestion: {query}\nAnswer:"
-    assistant_message = query_ollama(prompt) if context else "Sorry, I couldn't find anything relevant."
+    if not context:
+        assistant_message = "I couldn't find any relevant information in the uploaded documents for this department."
+    else:
+        context_text = " ".join(context)
+        prompt = f"Answer the following based only on the context:\n\nContext:\n{context_text}\n\nQuestion: {query}\nAnswer:"
+        assistant_message = query_ollama(prompt)
+
 
     cursor = db.cursor()
     cursor.execute(
