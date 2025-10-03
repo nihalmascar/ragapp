@@ -274,16 +274,15 @@ def query_ollama(prompt: str, model: str = "llama3") -> str:
 async def upload_pdf(
     file: UploadFile, 
     dept_id: int = Form(...),
-    file_heading: str = Form(...),                   # NEW
-    start_date: str = Form(...),                     # NEW       
-    end_date: str = Form(...),                       # NEW
+    file_heading: str = Form(...),
+    start_date: str = Form(...),
+    end_date: str = Form(...),
     db: sqlite3.Connection = Depends(get_db)
 ):
     file_path = os.path.join(UPLOAD_DIR, file.filename)
     with open(file_path, "wb") as f:
         f.write(await file.read())
 
-    # Extract and split
     text = extract_pdf_text(file_path)
     chunks = simple_split_text(text, chunk_size=500, overlap=50)
 
@@ -295,23 +294,18 @@ async def upload_pdf(
         (dept_id, file_heading, file.filename, start_date, end_date, 1),
     )
     db.commit()
-    #doc_id = cursor.lastrowid
+    doc_id = cursor.lastrowid  # GET THE ID
 
-    # NOW add to Chroma with doc_id and explicit int type
-    #import uuid
-    #batch_id = str(uuid.uuid4())[:8]
-    #ids = [f"dept{dept_id}_doc{doc_id}_{batch_id}_{i}" for i in range(len(chunks))]
-    #metadatas = [{"department_id": int(dept_id), "document_id": int(doc_id), "filename": file.filename}] * len(chunks)
-    
-    ids = [f"{dept_id}_{file.filename}_{i}" for i in range(len(chunks))]
-    metadatas = [{"department_id": dept_id, "filename": file.filename}] * len(chunks)
+    # NOW add to Chroma WITH document_id
+    ids = [f"dept{dept_id}_doc{doc_id}_{i}" for i in range(len(chunks))]
+    metadatas = [{"department_id": int(dept_id), "document_id": int(doc_id), "filename": file.filename}] * len(chunks)  # ADD document_id
 
     add_in_batches(collection, ids, chunks, metadatas)
 
     return {
         "status": "success", 
         "message": f"{file_heading} stored under dept {dept_id}",
-        #"id": doc_id
+        "id": doc_id
     }
 
 @app.get("/files")
@@ -327,14 +321,25 @@ def list_files(dept_id: int, db: sqlite3.Connection = Depends(get_db)):
 @app.delete("/files/{file_id}")
 def delete_file(file_id: int, db: sqlite3.Connection = Depends(get_db)):
     cursor = db.cursor()
-    row = cursor.execute("SELECT id, file_heading FROM documents WHERE id=?", (file_id,)).fetchone()
+    row = cursor.execute("SELECT id, file_heading, filename FROM documents WHERE id=?", (file_id,)).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="File not found")
 
+    # Delete from database
     cursor.execute("DELETE FROM documents WHERE id=?", (file_id,))
     db.commit()
 
-    collection.delete(where={"document_id": file_id})
+    # Delete from Chroma using document_id
+    try:
+        collection.delete(where={"document_id": int(file_id)})  # Make sure it's int
+    except Exception as e:
+        print(f"Warning: Could not delete from Chroma: {e}")
+    
+    # Optionally delete physical file
+    file_path = os.path.join(UPLOAD_DIR, row['filename'])
+    if os.path.exists(file_path):
+        os.remove(file_path)
+    
     return {"status": "success", "message": f"{row['file_heading']} deleted"}
 
 @app.get("/files/{file_id}")
@@ -398,6 +403,8 @@ async def update_file(
 # ----------------------------
 # CHAT / QUERY ENDPOINT
 # ----------------------------
+from datetime import date
+
 @app.post("/chat", response_model=ChatResponse)
 async def chat(
     query: str = Form(...),
@@ -416,24 +423,45 @@ async def chat(
     if not session:
         raise HTTPException(status_code=404, detail=f"Session {session_id} not found in dept {dept_id}")
 
-    # Query Chroma
-    metadata_filter = {"department_id": int(dept_id)}
-    results = collection.query(
-        query_texts=[query], 
-        n_results=2,  # Increased from 3 for better results
-        where=metadata_filter
-    )
-    context = results["documents"][0] if results["documents"] else []
-    source_docs = results["metadatas"][0] if results["metadatas"] else []
+    # Get active document IDs within date range
+    today = date.today().isoformat()
+    active_docs = db.execute(
+        """SELECT id FROM documents 
+           WHERE department_id=? 
+           AND status='active' 
+           AND (start_date IS NULL OR start_date <= ?) 
+           AND (end_date IS NULL OR end_date >= ?)""",
+        (dept_id, today, today)
+    ).fetchall()
+    active_doc_ids = [row['id'] for row in active_docs]
 
-    if not context:
-        assistant_message = "I couldn't find any relevant information in the uploaded documents for this department."
+    if not active_doc_ids:
+        assistant_message = "No active documents are available for this department at this time."
+        context = []
+        source_docs = []
     else:
-        context_text = " ".join(context)
-        prompt = f"Answer the following based only on the context:\n\nContext:\n{context_text}\n\nQuestion: {query}\nAnswer:"
-        assistant_message = query_ollama(prompt)
+        # Query Chroma with document_id filter
+        results = collection.query(
+            query_texts=[query], 
+            n_results=5,
+            where={
+                "$and": [
+                    {"department_id": int(dept_id)},
+                    {"document_id": {"$in": active_doc_ids}}  # Filter by active docs
+                ]
+            }
+        )
+        context = results["documents"][0] if results["documents"] else []
+        source_docs = results["metadatas"][0] if results["metadatas"] else []
 
+        if not context:
+            assistant_message = "I couldn't find any relevant information in the active documents for this department."
+        else:
+            context_text = " ".join(context)
+            prompt = f"Answer the following based only on the context:\n\nContext:\n{context_text}\n\nQuestion: {query}\nAnswer:"
+            assistant_message = query_ollama(prompt)
 
+    # Log activity
     cursor = db.cursor()
     cursor.execute(
         "INSERT INTO activity_log (user_id, query_text, response_context_text) VALUES (?, ?, ?)",
@@ -464,7 +492,11 @@ async def chat(
 def list_sessions(dept_id: int, db: sqlite3.Connection = Depends(get_db)):
     cur = db.cursor()
     rows = cur.execute(
-        "SELECT id, title, created_at FROM sessions WHERE dept_id=? ORDER BY created_at DESC",
+        """SELECT DISTINCT s.id, s.title, s.created_at 
+           FROM sessions s
+           INNER JOIN chat_messages cm ON s.id = cm.session_id
+           WHERE s.dept_id = ? 
+           ORDER BY s.created_at DESC""",
         (dept_id,),
     ).fetchall()
     return [{"id": r["id"], "title": r["title"], "created_at": r["created_at"]} for r in rows]
@@ -494,6 +526,50 @@ def get_session_messages(session_id: int, db: sqlite3.Connection = Depends(get_d
         (session_id,),
     ).fetchall()
     return [{"role": r["role"], "message": r["message"], "created_at": r["created_at"]} for r in rows]
+
+@app.put("/sessions/{session_id}")
+async def update_session(
+    session_id: int,
+    title: str = Form(...),
+    db: sqlite3.Connection = Depends(get_db)
+):
+    cursor = db.cursor()
+    cursor.execute("UPDATE sessions SET title=? WHERE id=?", (title, session_id))
+    db.commit()
+    return {"status": "success", "message": "Session title updated"}
+
+@app.get("/sessions/check-empty")
+def check_empty_session(dept_id: int, db: sqlite3.Connection = Depends(get_db)):
+    """Check if there's an empty session (session without messages) for this department"""
+    cursor = db.cursor()
+    
+    # Get the most recent session for this department
+    recent_session = cursor.execute(
+        """SELECT s.id, s.title, s.created_at 
+           FROM sessions s 
+           WHERE s.dept_id = ? 
+           ORDER BY s.created_at DESC 
+           LIMIT 1""",
+        (dept_id,)
+    ).fetchone()
+    
+    if not recent_session:
+        return {"has_empty_session": False, "session_id": None}
+    
+    # Check if this session has any messages
+    message_count = cursor.execute(
+        "SELECT COUNT(*) as count FROM chat_messages WHERE session_id = ?",
+        (recent_session['id'],)
+    ).fetchone()['count']
+    
+    if message_count == 0:
+        return {
+            "has_empty_session": True, 
+            "session_id": recent_session['id'],
+            "title": recent_session['title']
+        }
+    
+    return {"has_empty_session": False, "session_id": None}
 #----------------------------
 # GET all users
 #----------------------------
@@ -506,7 +582,7 @@ def list_users(db: sqlite3.Connection = Depends(get_db)):
         """SELECT id, username, email, department_id, status, is_admin, created_at 
            FROM users WHERE status='active' ORDER BY created_at DESC"""
     ).fetchall()
-    return [dict(row) for row in rows]
+    return [dict(row) for row in rows]  # This is correct
 
 # POST create new user
 @app.post("/users")
@@ -515,11 +591,11 @@ async def create_user(
     email: str = Form(...),
     password: str = Form(...),
     department_id: int = Form(...),
+    is_admin: bool = Form(False),  # ADD THIS
     db: sqlite3.Connection = Depends(get_db)
 ):
     cursor = db.cursor()
     
-    # Check if username or email already exists
     existing = cursor.execute(
         "SELECT id FROM users WHERE username=? OR email=?", 
         (username, email)
@@ -531,12 +607,12 @@ async def create_user(
     hashed_password = pwd_context.hash(password)
     
     cursor.execute(
-        "INSERT INTO users (username, email, hashed_password, department_id) VALUES (?, ?, ?, ?)",
-        (username, email, hashed_password, department_id)
+        "INSERT INTO users (username, email, hashed_password, department_id, is_admin) VALUES (?, ?, ?, ?, ?)",
+        (username, email, hashed_password, department_id, is_admin)  # UPDATE THIS
     )
     db.commit()
     
-    return {"id": cursor.lastrowid, "username": username, "email": email}
+    return {"id": cursor.lastrowid, "username": username, "email": email, "is_admin": is_admin}
 
 # PUT update user
 @app.put("/users/{user_id}")
@@ -545,23 +621,26 @@ async def update_user(
     username: str = Form(None),
     email: str = Form(None),
     department_id: int = Form(None),
+    is_admin: bool = Form(None),  # ADD THIS
     db: sqlite3.Connection = Depends(get_db)
 ):
     cursor = db.cursor()
     
-    # Build dynamic update query
     updates = []
     params = []
     
-    if username:
+    if username is not None:
         updates.append("username=?")
         params.append(username)
-    if email:
+    if email is not None:
         updates.append("email=?")
         params.append(email)
-    if department_id:
+    if department_id is not None:
         updates.append("department_id=?")
         params.append(department_id)
+    if is_admin is not None:  # ADD THIS
+        updates.append("is_admin=?")
+        params.append(is_admin)
     
     if not updates:
         raise HTTPException(status_code=400, detail="No fields to update")
@@ -590,3 +669,76 @@ def list_departments(db: sqlite3.Connection = Depends(get_db)):
     cursor = db.cursor()
     rows = cursor.execute("SELECT id, department_name FROM departments ORDER BY department_name").fetchall()
     return [{"id": row["id"], "name": row["department_name"]} for row in rows]
+
+# Add this simple login endpoint
+@app.post("/auth/login")
+async def login(
+    email: str = Form(...),
+    password: str = Form(...),
+    db: sqlite3.Connection = Depends(get_db)
+):
+    cursor = db.cursor()
+    user = cursor.execute(
+        "SELECT * FROM users WHERE email=? AND status='active'",
+        (email,)
+    ).fetchone()
+    
+    if not user or not pwd_context.verify(password, user['hashed_password']):
+        raise HTTPException(
+            status_code=401,
+            detail="Incorrect email or password"
+        )
+    
+    # Get department name
+    dept = cursor.execute(
+        "SELECT department_name FROM departments WHERE id=?",
+        (user['department_id'],)
+    ).fetchone()
+    
+    return {
+        "id": user['id'],
+        "username": user['username'],
+        "email": user['email'],
+        "department_id": user['department_id'],
+        "department": dept['department_name'] if dept else None,
+        "is_admin": bool(user['is_admin'])
+    }
+
+@app.post("/auth/signup")
+async def signup(
+    username: str = Form(...),
+    email: str = Form(...),
+    password: str = Form(...),
+    db: sqlite3.Connection = Depends(get_db)
+):
+    cursor = db.cursor()
+    
+    # Check if user already exists
+    existing = cursor.execute(
+        "SELECT id FROM users WHERE username=? OR email=?",
+        (username, email)
+    ).fetchone()
+    
+    if existing:
+        raise HTTPException(
+            status_code=400,
+            detail="Username or email already exists"
+        )
+    
+    # Hash password and create user
+    hashed_password = pwd_context.hash(password)
+    cursor.execute(
+        "INSERT INTO users (username, email, hashed_password, department_id, is_admin) VALUES (?, ?, ?, ?, ?)",
+        (username, email, hashed_password, 1, False)  # Default to HR department
+    )
+    db.commit()
+    user_id = cursor.lastrowid
+    
+    return {
+        "id": user_id,
+        "username": username,
+        "email": email,
+        "department_id": 1,
+        "department": "HR",
+        "is_admin": False
+    }

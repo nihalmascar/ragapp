@@ -2,21 +2,25 @@ import { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import "./ChatBox.css";
 
-function ChatBox({ deptId, sessionId }) {
+function ChatBox({ deptId, sessionId, userId = 1, onMessageSent }) {
   const [query, setQuery] = useState("");
   const [messages, setMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const messagesEndRef = useRef(null);
+  const isSubmitting = useRef(false);
 
-  // Fetch chat history whenever session changes
+ // Fetch chat history whenever session changes
   useEffect(() => {
     if (sessionId) {
+      setMessages([]); // Clear old messages
       fetchHistory();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
   // Auto-scroll to bottom when new messages arrive
-  useEffect(() => {
+   useEffect(() => {
     scrollToBottom();
   }, [messages]);
 
@@ -25,17 +29,19 @@ function ChatBox({ deptId, sessionId }) {
   };
 
   const fetchHistory = async () => {
+    setIsLoadingHistory(true);
     try {
       const res = await axios.get(`http://localhost:8000/sessions/${sessionId}/messages`);
       setMessages(res.data);
     } catch (error) {
       console.error("Error fetching chat history:", error);
+    } finally {
+      setIsLoadingHistory(false);
     }
-  };
+  };  const handleAsk = async () => {
+    if (!query.trim() || isSubmitting.current) return;
 
-  const handleAsk = async () => {
-    if (!query.trim()) return;
-
+    isSubmitting.current = true;
     const userMessage = query;
     setQuery("");
     setIsLoading(true);
@@ -48,7 +54,7 @@ function ChatBox({ deptId, sessionId }) {
       formData.append("query", userMessage);
       formData.append("dept_id", deptId);
       formData.append("session_id", sessionId);
-      formData.append("user_id", 1); // TODO: Replace with actual user ID from auth
+      formData.append("user_id", userId);
 
       const res = await axios.post("http://localhost:8000/chat", formData);
       
@@ -57,14 +63,29 @@ function ChatBox({ deptId, sessionId }) {
         ...prev,
         { role: "assistant", message: res.data.assistant_message }
       ]);
+
+      // Call the callback to notify parent that message was sent
+      if (onMessageSent) {
+        onMessageSent();
+      }
     } catch (error) {
       console.error("Error sending message:", error);
+      
+      let errorMessage = "Sorry, there was an error processing your request.";
+      
+      if (error.response) {
+        errorMessage = error.response.data?.detail || errorMessage;
+      } else if (error.request) {
+        errorMessage = "Unable to reach the server. Please check your connection.";
+      }
+      
       setMessages((prev) => [
         ...prev,
-        { role: "assistant", message: "Sorry, there was an error processing your request." }
+        { role: "assistant", message: errorMessage }
       ]);
     } finally {
       setIsLoading(false);
+      isSubmitting.current = false;
     }
   };
 
@@ -75,10 +96,25 @@ function ChatBox({ deptId, sessionId }) {
     }
   };
 
+  if (!sessionId) {
+    return (
+      <div className="chat-container">
+        <div className="chat-empty">
+          <p>No chat session selected.</p>
+          <p className="chat-empty-hint">Create a new chat or select an existing one from the sidebar.</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="chat-container">
       <div className="chat-window">
-        {messages.length === 0 ? (
+        {isLoadingHistory ? (
+          <div className="chat-loading">
+            <p>Loading chat history...</p>
+          </div>
+        ) : messages.length === 0 ? (
           <div className="chat-empty">
             <p>Start a conversation by typing a message below.</p>
             <p className="chat-empty-hint">I can answer questions based on uploaded documents.</p>

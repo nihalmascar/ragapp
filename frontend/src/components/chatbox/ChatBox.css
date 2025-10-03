@@ -187,3 +187,12 @@
 .chat-window::-webkit-scrollbar-thumb:hover {
   background: #9ca3af;
 }
+
+.chat-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: #6b7280;
+  font-style: italic;
+}

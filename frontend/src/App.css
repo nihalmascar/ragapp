@@ -13,6 +13,8 @@
   color: white;
   transition: width 0.3s ease-in-out;
   overflow: hidden;
+  display: flex;
+  flex-direction: column; /* ADD THIS */
 }
 
 .sidebar.open {
@@ -55,6 +57,9 @@
 /* Sidebar navigation */
 .sidebar-nav {
   padding: 1rem;
+  flex: 1; /* ADD THIS */
+  overflow-y: auto; /* ADD THIS */
+  
 }
 
 .sidebar-menu {
@@ -96,6 +101,43 @@
 .sidebar-menu-label {
   white-space: nowrap;
   flex: 1;
+}
+
+/* Scrollbar for sidebar */
+/* Sidebar Navigation Scrollbar */
+.sidebar-nav::-webkit-scrollbar {
+  width: 10px;
+}
+
+.sidebar-nav::-webkit-scrollbar-track {
+  background: #111827; /* Match sidebar background */
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb {
+  background: #374151; /* Lighter gray for the thumb */
+  border-radius: 3px;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb:hover {
+  background: #4b5563; /* Even lighter on hover */
+}
+
+/* Dropdown Scrollable - Update existing styles */
+.dropdown-scrollable::-webkit-scrollbar {
+  width: 4px;
+}
+
+.dropdown-scrollable::-webkit-scrollbar-track {
+  background: #1f2937; /* Match dropdown background */
+}
+
+.dropdown-scrollable::-webkit-scrollbar-thumb {
+  background: #4b5563; /* Slightly lighter than track */
+  border-radius: 2px;
+}
+
+.dropdown-scrollable::-webkit-scrollbar-thumb:hover {
+  background: #6b7280; /* Lighter on hover */
 }
 
 /* New Chat Button */
@@ -580,6 +622,7 @@
 .status-toggle-container {
   display: flex;
   align-items: center;
+  padding-left: 0.4rem;
 }
 
 .status-toggle {
@@ -590,6 +633,7 @@
   cursor: pointer;
   transition: all 0.3s;
   font-size: 0.875rem;
+  
 }
 
 .status-toggle.active {
@@ -754,4 +798,186 @@
   .document-details-container {
     max-height: 400px;
   }
+}
+
+/* Profile Section - Add to the end of your App.css */
+.sidebar-profile {
+  padding: 1rem;
+  border-top: 1px solid #374151;
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.profile-info {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex: 1;
+  min-width: 0; /* Allow text truncation */
+}
+
+.profile-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: #2563eb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  flex-shrink: 0;
+}
+
+.profile-details {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.profile-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: white;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.profile-email {
+  font-size: 0.75rem;
+  color: #9ca3af;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 0.125rem;
+}
+
+.logout-btn {
+  padding: 0.5rem;
+  border-radius: 0.375rem;
+  border: none;
+  background-color: #374151;
+  color: white;
+  cursor: pointer;
+  transition: background-color 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.logout-btn:hover {
+  background-color: #dc2626;
+}
+
+.logout-btn:active {
+  transform: scale(0.95);
+}
+
+/* Admin Toggle Styles */
+.admin-toggle-container {
+  display: flex;
+  align-items: center;
+}
+
+.admin-toggle {
+  padding: 0.625rem 1.5rem;
+  border: none;
+  border-radius: 0.5rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s;
+  font-size: 0.875rem;
+  min-width: 140px;
+}
+
+.admin-toggle.admin {
+  background-color: #7c3aed;
+  color: white;
+}
+
+.admin-toggle.non-admin {
+  background-color: #6b7280;
+  color: white;
+}
+
+.admin-toggle:hover {
+  opacity: 0.9;
+  transform: scale(1.02);
+}
+
+.admin-toggle-inline {
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 0.375rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s;
+  font-size: 0.875rem;
+  width: 100%;
+}
+
+.admin-toggle-inline.admin {
+  background-color: #7c3aed;
+  color: white;
+}
+
+.admin-toggle-inline.non-admin {
+  background-color: #6b7280;
+  color: white;
+}
+
+.admin-toggle-inline:hover {
+  opacity: 0.9;
+}
+
+/* User Role Badge */
+.user-role-badge {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-top: 0.25rem;
+  width: fit-content;
+}
+
+.user-role-badge.admin {
+  background-color: #ede9fe;
+  color: #7c3aed;
+}
+
+.user-role-badge.user {
+  background-color: #e5e7eb;
+  color: #6b7280;
+}
+
+.error-banner {
+  background-color: #fee2e2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+}
+
+.signup-link {
+  text-align: center;
+  margin-top: 1rem;
+  font-size: 0.875rem;
+  color: #6b7280;
+}
+
+.signup-link a {
+  color: #2563eb;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.signup-link a:hover {
+  text-decoration: underline;
 }
