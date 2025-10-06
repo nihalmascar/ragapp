@@ -20,6 +20,7 @@ export default function Sidebar({
   onUserList,
   onUploadDocument,
   onViewDocuments,
+  isAdmin = false,
 }) {
   const [isUsersOpen, setIsUsersOpen] = React.useState(false);
   const [isDocumentsOpen, setIsDocumentsOpen] = React.useState(false);
@@ -52,73 +53,77 @@ export default function Sidebar({
             </button>
           </li>
 
-          {/* Users Dropdown */}
-          <li>
-            <button
-              onClick={() => setIsUsersOpen(!isUsersOpen)}
-              className="sidebar-menu-item dropdown-toggle"
-            >
-              <User size={20} className="sidebar-menu-icon" />
-              <span className="sidebar-menu-label">Users</span>
-              {isUsersOpen ? (
-                <ChevronDown size={16} className="dropdown-icon" />
-              ) : (
-                <ChevronRight size={16} className="dropdown-icon" />
+          {/* Users Dropdown - Only show for admins */}
+          {isAdmin && (
+            <li>
+              <button
+                onClick={() => setIsUsersOpen(!isUsersOpen)}
+                className="sidebar-menu-item dropdown-toggle"
+              >
+                <User size={20} className="sidebar-menu-icon" />
+                <span className="sidebar-menu-label">Users</span>
+                {isUsersOpen ? (
+                  <ChevronDown size={16} className="dropdown-icon" />
+                ) : (
+                  <ChevronRight size={16} className="dropdown-icon" />
+                )}
+              </button>
+              
+              {isUsersOpen && (
+                <ul className="dropdown-menu">
+                  <li>
+                    <button onClick={onAddNewUser} className="dropdown-item">
+                      <UserPlus size={16} className="dropdown-item-icon" />
+                      <span>Add New User</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button onClick={onUserList} className="dropdown-item">
+                      <List size={16} className="dropdown-item-icon" />
+                      <span>User List</span>
+                    </button>
+                  </li>
+                </ul>
               )}
-            </button>
-            
-            {isUsersOpen && (
-              <ul className="dropdown-menu">
-                <li>
-                  <button onClick={onAddNewUser} className="dropdown-item">
-                    <UserPlus size={16} className="dropdown-item-icon" />
-                    <span>Add New User</span>
-                  </button>
-                </li>
-                <li>
-                  <button onClick={onUserList} className="dropdown-item">
-                    <List size={16} className="dropdown-item-icon" />
-                    <span>User List</span>
-                  </button>
-                </li>
-              </ul>
-            )}
-          </li>
+            </li>
+          )}
 
-          {/* Documents Dropdown */}
-          <li>
-            <button
-              onClick={() => setIsDocumentsOpen(!isDocumentsOpen)}
-              className="sidebar-menu-item dropdown-toggle"
-            >
-              <FileText size={20} className="sidebar-menu-icon" />
-              <span className="sidebar-menu-label">Documents</span>
-              {isDocumentsOpen ? (
-                <ChevronDown size={16} className="dropdown-icon" />
-              ) : (
-                <ChevronRight size={16} className="dropdown-icon" />
+          {/* Documents Dropdown - Only show for admins */}
+          {isAdmin && (
+            <li>
+              <button
+                onClick={() => setIsDocumentsOpen(!isDocumentsOpen)}
+                className="sidebar-menu-item dropdown-toggle"
+              >
+                <FileText size={20} className="sidebar-menu-icon" />
+                <span className="sidebar-menu-label">Documents</span>
+                {isDocumentsOpen ? (
+                  <ChevronDown size={16} className="dropdown-icon" />
+                ) : (
+                  <ChevronRight size={16} className="dropdown-icon" />
+                )}
+              </button>
+              
+              {isDocumentsOpen && (
+                <ul className="dropdown-menu">
+                  <li>
+                    <button onClick={onUploadDocument} className="dropdown-item">
+                      <Upload size={16} className="dropdown-item-icon" />
+                      <span>Upload Document</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button onClick={onViewDocuments} className="dropdown-item">
+                      <Eye size={16} className="dropdown-item-icon" />
+                      <span>View Documents</span>
+                    </button>
+                  </li>
+                </ul>
               )}
-            </button>
-            
-            {isDocumentsOpen && (
-              <ul className="dropdown-menu">
-                <li>
-                  <button onClick={onUploadDocument} className="dropdown-item">
-                    <Upload size={16} className="dropdown-item-icon" />
-                    <span>Upload Document</span>
-                  </button>
-                </li>
-                <li>
-                  <button onClick={onViewDocuments} className="dropdown-item">
-                    <Eye size={16} className="dropdown-item-icon" />
-                    <span>View Documents</span>
-                  </button>
-                </li>
-              </ul>
-            )}
-          </li>
+            </li>
+          )}
 
-          {/* Chats Dropdown */}
+          {/* Chats Dropdown - Available for all users */}
           <li>
             <button
               onClick={() => setIsChatsOpen(!isChatsOpen)}

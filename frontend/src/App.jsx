@@ -30,31 +30,35 @@ export default function App() {
   const [showDocumentViewModal, setShowDocumentViewModal] = useState(false);
   const [selectedDocument, setSelectedDocument] = useState(null);
 
-  // Department (could be from auth context in real app)
-  const [deptId] = useState(1);
-
-  // Current logged-in user (mock data - replace with actual auth)
+  // Current logged-in user
   const [currentUser] = useState(() => {
     const user = localStorage.getItem('user');
     return user ? JSON.parse(user) : null;
   });
 
-  // Custom Hooks
+  // Department from current user
+  const deptId = currentUser?.department_id || 1;
+  const userId = currentUser?.id;
+
+  // Custom Hooks - now passing userId to useSessions
   const {
     sessions,
     activeSession,
     canCreateNewChat,
+    isTemporarySession,
     createNewSession,
+    saveTemporarySession,
     handleMessageSent,
     selectSession,
-  } = useSessions(deptId);
+  } = useSessions(deptId, userId);
 
+// In App.jsx
   const {
     documents,
     uploadDocument,
     updateDocument,
     deleteDocument,
-  } = useDocuments(deptId);
+  } = useDocuments(deptId, userId);  // Pass userId to the hook
 
   const {
     users,
@@ -62,6 +66,7 @@ export default function App() {
     createUser,
     updateUser,
     deleteUser,
+    toggleUserStatus,
     setUsers,
   } = useUsers();
 
@@ -70,6 +75,7 @@ export default function App() {
     if (confirm("Are you sure you want to logout?")) {
       localStorage.removeItem('user');
       window.location.href = '/login';
+      localStorage.removeItem('loginTime');
     }
   };
 
@@ -93,9 +99,14 @@ export default function App() {
     setShowUserModal(true);
   };
 
-  const handleOpenUserListModal = () => {
+  const handleOpenUserListModal = async () => {
+    await fetchUsers();
     setShowUserListModal(true);
-    fetchUsers();
+  };
+  
+  const handleCloseUserListModal = async () => {
+    await fetchUsers();
+    setShowUserListModal(false);
   };
 
   return (
@@ -115,6 +126,7 @@ export default function App() {
         onUserList={handleOpenUserListModal}
         onUploadDocument={() => setShowUploadModal(true)}
         onViewDocuments={() => setShowDocumentListModal(true)}
+        isAdmin={currentUser?.is_admin || false}
       />
 
       {/* Main Content */}
@@ -126,7 +138,9 @@ export default function App() {
             <ChatBox 
               deptId={deptId} 
               sessionId={activeSession} 
-              userId={currentUser.id}
+              userId={userId}
+              isTemporarySession={isTemporarySession}
+              saveTemporarySession={saveTemporarySession}
               onMessageSent={handleMessageSent}
             />
           ) : (
@@ -136,11 +150,13 @@ export default function App() {
       </div>
 
       {/* Modals */}
-      <UploadDocumentModal
-        isOpen={showUploadModal}
-        onClose={() => setShowUploadModal(false)}
-        onUpload={uploadDocument}
-      />
+          <UploadDocumentModal
+      isOpen={showUploadModal}
+      onClose={() => setShowUploadModal(false)}
+      onUpload={(file, heading, startDate, endDate) => 
+        uploadDocument(file, heading, startDate, endDate, userId)
+      }
+    />
 
       <DocumentListModal
         isOpen={showDocumentListModal}
@@ -168,10 +184,11 @@ export default function App() {
 
       <UserListModal
         isOpen={showUserListModal}
-        onClose={() => setShowUserListModal(false)}
+        onClose={handleCloseUserListModal}
         users={users}
         onUpdateUser={updateUser}
         onDeleteUser={deleteUser}
+        onToggleUserStatus={toggleUserStatus}
         onUserFieldChange={handleUserFieldChange}
       />
     </div>

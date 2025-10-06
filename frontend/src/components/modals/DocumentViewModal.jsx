@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Edit2, Save, Eye } from 'lucide-react';
+import { Edit2, Save, Eye, X } from 'lucide-react';
 import { getUploadUrl } from '../../services/api';
 
 export default function DocumentViewModal({ 
@@ -19,13 +19,11 @@ export default function DocumentViewModal({
 
   if (!isOpen || !editedDoc) return null;
 
-  const handleToggleStatus = async () => {
-    const newStatus = editedDoc.status === 'active' ? 'inactive' : 'active';
-    const result = await onUpdate(editedDoc.id, { status: newStatus });
+  const handleToggleStatus = () => {
+    if (!isEditing) return; // Only allow toggle when in edit mode
     
-    if (result.success) {
-      setEditedDoc({ ...editedDoc, status: newStatus });
-    }
+    const newStatus = editedDoc.status === 'active' ? 'inactive' : 'active';
+    setEditedDoc({ ...editedDoc, status: newStatus });
   };
 
   const handleSave = async () => {
@@ -44,6 +42,18 @@ export default function DocumentViewModal({
     }
   };
 
+  const handleCancelEdit = () => {
+    setIsEditing(false);
+    // Reset to original document data
+    setEditedDoc({ ...document });
+  };
+
+  const handleClose = () => {
+    setIsEditing(false); // Reset editing state when closing modal
+    setEditedDoc({ ...document }); // Reset to original document data
+    onClose();
+  };
+
   const handleOpenDocument = () => {
     window.open(
       getUploadUrl(editedDoc.filename), 
@@ -57,13 +67,23 @@ export default function DocumentViewModal({
       <div className="modal-content modal-large">
         <div className="modal-header-with-actions">
           <h3 className="modal-title">Document Details</h3>
-          <button
-            onClick={() => setIsEditing(!isEditing)}
-            className="btn-icon-header"
-            title={isEditing ? "Cancel Edit" : "Edit"}
-          >
-            <Edit2 size={20} />
-          </button>
+          {!isEditing ? (
+            <button
+              onClick={() => setIsEditing(true)}
+              className="btn-icon-header"
+              title="Edit"
+            >
+              <Edit2 size={20} />
+            </button>
+          ) : (
+            <button
+              onClick={handleCancelEdit}
+              className="btn-icon-header"
+              title="Cancel Edit"
+            >
+              <X size={20} />
+            </button>
+          )}
         </div>
 
         <div className="document-details-container">
@@ -92,13 +112,22 @@ export default function DocumentViewModal({
           <div className="form-section">
             <label className="form-label">Status</label>
             <div className="status-toggle-container">
-              <button
-                onClick={handleToggleStatus}
-                disabled={isEditing}
-                className={`status-toggle ${editedDoc.status === 'active' ? 'active' : 'inactive'}`}
-              >
-                {editedDoc.status === 'active' ? 'Active' : 'Inactive'}
-              </button>
+              {isEditing ? (
+                <button
+                  onClick={handleToggleStatus}
+                  className={`status-toggle ${editedDoc.status === 'active' ? 'active' : 'inactive'}`}
+                  style={{ minWidth: '120px', cursor: 'pointer' }}
+                >
+                  {editedDoc.status === 'active' ? 'Active' : 'Inactive'}
+                </button>
+              ) : (
+                <span 
+                  className={`status-label ${editedDoc.status === 'active' ? 'active' : 'inactive'}`}
+                  style={{ minWidth: '120px', textAlign: 'center', display: 'inline-block' }}
+                >
+                  {editedDoc.status === 'active' ? 'Active' : 'Inactive'}
+                </span>
+              )}
             </div>
           </div>
 
@@ -145,7 +174,7 @@ export default function DocumentViewModal({
         </div>
 
         <div className="modal-buttons">
-          <button onClick={onClose} className="btn-cancel">
+          <button onClick={handleClose} className="btn-cancel">
             Close
           </button>
           {isEditing && (

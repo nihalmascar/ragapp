@@ -2,25 +2,40 @@ import { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import "./ChatBox.css";
 
-function ChatBox({ deptId, sessionId, userId = 1, onMessageSent }) {
+function ChatBox({ 
+  deptId, 
+  sessionId, 
+  userId = 1, 
+  onMessageSent,
+  isTemporarySession,
+  saveTemporarySession 
+}) {
   const [query, setQuery] = useState("");
   const [messages, setMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [actualSessionId, setActualSessionId] = useState(sessionId);
   const messagesEndRef = useRef(null);
   const isSubmitting = useRef(false);
 
- // Fetch chat history whenever session changes
+  // Fetch chat history whenever session changes
   useEffect(() => {
-    if (sessionId) {
-      setMessages([]); // Clear old messages
-      fetchHistory();
+    // Only run when sessionId truly changes
+    if (sessionId && sessionId !== actualSessionId) {
+      if (!sessionId.toString().startsWith("temp_")) {
+        setMessages([]);
+        fetchHistory(sessionId);
+      } else {
+        setMessages([]);
+      }
+      setActualSessionId(sessionId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
+
   // Auto-scroll to bottom when new messages arrive
-   useEffect(() => {
+  useEffect(() => {
     scrollToBottom();
   }, [messages]);
 
@@ -28,17 +43,19 @@ function ChatBox({ deptId, sessionId, userId = 1, onMessageSent }) {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const fetchHistory = async () => {
+  const fetchHistory = async (sid) => {
     setIsLoadingHistory(true);
     try {
-      const res = await axios.get(`http://localhost:8000/sessions/${sessionId}/messages`);
+      const res = await axios.get(`http://localhost:8000/sessions/${sid}/messages`);
       setMessages(res.data);
     } catch (error) {
       console.error("Error fetching chat history:", error);
     } finally {
       setIsLoadingHistory(false);
     }
-  };  const handleAsk = async () => {
+  };
+
+  const handleAsk = async () => {
     if (!query.trim() || isSubmitting.current) return;
 
     isSubmitting.current = true;
@@ -50,10 +67,28 @@ function ChatBox({ deptId, sessionId, userId = 1, onMessageSent }) {
     setMessages((prev) => [...prev, { role: "user", message: userMessage }]);
 
     try {
+      let sessionToUse = actualSessionId;
+
+      // If this is a temporary session, save it first
+      if (isTemporarySession && actualSessionId.toString().startsWith('temp_')) {
+        const savedSessionId = await saveTemporarySession();
+        if (!savedSessionId) {
+          setIsLoading(false);
+          isSubmitting.current = false;
+          setMessages((prev) => [
+            ...prev,
+            { role: "assistant", message: "Error: Could not create session. Please try again." }
+          ]);
+          return;
+        }
+        sessionToUse = savedSessionId;
+        setActualSessionId(savedSessionId);
+      }
+
       const formData = new FormData();
       formData.append("query", userMessage);
       formData.append("dept_id", deptId);
-      formData.append("session_id", sessionId);
+      formData.append("session_id", sessionToUse);
       formData.append("user_id", userId);
 
       const res = await axios.post("http://localhost:8000/chat", formData);

@@ -37,7 +37,7 @@ export default function Login() {
       
       // Store user data in localStorage
       localStorage.setItem('user', JSON.stringify(response.data));
-      
+      localStorage.setItem('loginTime', Date.now());      
       // Navigate to app
       navigate('/app');
     } catch (error) {

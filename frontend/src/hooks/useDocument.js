@@ -17,16 +17,17 @@ export const useDocuments = (deptId) => {
     } 
   };
 
-  const uploadDocument = async (file, fileHeading, startDate, endDate) => {
-    try {
-      await documentsAPI.upload(file, deptId, fileHeading, startDate, endDate);
-      await fetchDocuments();
-      return { success: true };
-    } catch (error) {
-      console.error("Error uploading document:", error);
-      return { success: false, error };
-    }
-  };
+// In useDocuments.js
+const uploadDocument = async (file, heading, startDate, endDate, userId) => {
+  try {
+    await documentsAPI.upload(file, deptId, heading, startDate, endDate, userId);
+    await fetchDocuments();
+    return { success: true };
+  } catch (error) {
+    console.error("Error uploading document:", error);
+    return { success: false, error };
+  }
+};
 
   const updateDocument = async (fileId, data) => {
     try {

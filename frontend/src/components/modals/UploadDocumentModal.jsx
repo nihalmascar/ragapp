@@ -20,6 +20,16 @@ export default function UploadDocumentModal({ isOpen, onClose, onUpload }) {
       alert("Please fill in all fields");
       return;
     }
+    if (new Date(startDate) < new Date().setHours(0,0,0,0)) {
+      alert("Start date cannot be in the past.");
+      return;
+    }
+
+    if (new Date(endDate) < new Date(startDate)) {
+      alert("End date cannot be before start date.");
+      return;
+    }
+
 
     const result = await onUpload(uploadedFile, documentHeading, startDate, endDate);
     
@@ -85,6 +95,8 @@ export default function UploadDocumentModal({ isOpen, onClose, onUpload }) {
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 className="form-input"
+                min={new Date().toISOString().split("T")[0]} // ⬅️ Prevent past dates
+
               />
             </div>
 
@@ -95,6 +107,8 @@ export default function UploadDocumentModal({ isOpen, onClose, onUpload }) {
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
                 className="form-input"
+                min={startDate || new Date().toISOString().split("T")[0]} // ⬅️ Prevent endDate before startDate
+
               />
             </div>
           </>

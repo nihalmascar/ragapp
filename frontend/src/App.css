@@ -18,7 +18,7 @@
 }
 
 .sidebar.open {
-  width: 16rem; /* 256px */
+  width: 18rem; /* 256px */
 }
 
 .sidebar.closed {
@@ -195,6 +195,7 @@
 
 .dropdown-item-icon {
   margin-right: 0.625rem;
+  margin-left: -0.725rem;
   width: 16px;
   height: 16px;
   flex-shrink: 0;
@@ -237,6 +238,7 @@
   flex: 1;
   display: flex;
   flex-direction: column;
+  background-color: white; /*Changed or added*/
 }
 
 /* Header */
@@ -838,7 +840,7 @@
 }
 
 .profile-name {
-  font-size: 0.875rem;
+  font-size: 0.85rem;
   font-weight: 600;
   color: white;
   white-space: nowrap;
@@ -847,7 +849,7 @@
 }
 
 .profile-email {
-  font-size: 0.75rem;
+  font-size: 0.775rem;
   color: #9ca3af;
   white-space: nowrap;
   overflow: hidden;
@@ -980,4 +982,247 @@
 
 .signup-link a:hover {
   text-decoration: underline;
+}
+
+.status-badge {
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2 ease-in;
+}
+.status-badge.active {
+background-color: #10b981;
+color: white;
+}
+.status-badge.inactive {
+background-color: #ef4444;
+color: white;
+}
+.status-badge:hover {
+opacity: 0.8;
+transform: scale(1.05);
+}
+.user-item-info-edit {
+display: flex;
+flex-direction: column;
+gap: 8px;
+flex: 1;
+}
+
+/* Status Label (View Mode) */
+.status-label {
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-block;
+}
+
+.status-label.active {
+  background-color: #d1fae5;
+  color: #065f46;
+}
+
+.status-label.inactive {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+/* Status Toggle (Edit Mode) */
+.status-toggle-inline {
+  padding: 6px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 2px solid;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  background: white;
+}
+
+.status-toggle-inline.active {
+  border-color: #10b981;
+  color: #10b981;
+}
+
+.status-toggle-inline.active:hover {
+  background-color: #10b981;
+  color: white;
+}
+
+.status-toggle-inline.inactive {
+  border-color: #ef4444;
+  color: #ef4444;
+}
+
+.status-toggle-inline.inactive:hover {
+  background-color: #ef4444;
+  color: white;
+}
+
+.btn-warning {
+  background-color: #f59e0b;
+  color: white;
+}
+
+.btn-warning:hover {
+  background-color: #d97706;
+}
+
+.btn-icon:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.btn-icon:disabled:hover {
+  background-color: transparent;
+}
+
+/* Add these styles to your CSS file */
+
+.btn-warning {
+  background-color: #f59e0b;
+  color: white;
+}
+
+.btn-warning:hover {
+  background-color: #d97706;
+}
+
+.btn-icon:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.btn-icon:disabled:hover {
+  background-color: transparent;
+}
+
+/* Remove blue outline from toggle buttons */
+.status-toggle:focus,
+.admin-toggle-inline:focus,
+.status-toggle-inline:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Optional: Add a subtle shadow on focus for accessibility */
+.status-toggle:focus-visible,
+.admin-toggle-inline:focus-visible,
+.status-toggle-inline:focus-visible {
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3);
+}
+
+/* Tooltip Styles */
+/* Enhanced Document List Styles */
+
+.document-list-modal-enhanced {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.document-list-item-enhanced {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 16px;
+  background: white;
+  transition: box-shadow 0.2s, border-color 0.2s;
+}
+
+.document-list-item-enhanced:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  border-color: #d1d5db;
+}
+
+.document-item-header {
+  margin-bottom: 12px;
+}
+
+.document-item-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.document-item-name {
+  font-weight: 600;
+  font-size: 16px;
+  color: #1f2937;
+  flex: 1;
+}
+
+.status-badge {
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.status-badge.active {
+  background-color: #d1fae5;
+  color: #065f46;
+}
+
+.status-badge.inactive {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+.document-item-details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background-color: #f9fafb;
+  border-radius: 6px;
+  margin-bottom: 12px;
+}
+
+.document-detail-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.document-detail-label {
+  font-weight: 500;
+  color: #6b7280;
+  min-width: 100px;
+}
+
+.document-detail-value {
+  color: #374151;
+}
+
+.document-item-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  padding-top: 8px;
+  border-top: 1px solid #e5e7eb;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .document-item-title-row {
+    flex-wrap: wrap;
+  }
+  
+  .document-detail-item {
+    flex-wrap: wrap;
+  }
+  
+  .document-detail-label {
+    min-width: auto;
+  }
 }

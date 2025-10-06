@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { User, Edit2, Save, Trash2 } from 'lucide-react';
+import { User, Edit2, Save, Trash2, X } from 'lucide-react';
 
 export default function UserListModal({ 
   isOpen, 
@@ -7,7 +7,7 @@ export default function UserListModal({
   users, 
   onUpdateUser, 
   onDeleteUser,
-  onUserFieldChange 
+  onUserFieldChange,
 }) {
   const [editingUserId, setEditingUserId] = useState(null);
 
@@ -19,6 +19,7 @@ export default function UserListModal({
       email: user.email,
       department_id: user.department_id,
       is_admin: user.is_admin,
+      status: user.status,
     });
 
     if (result.success) {
@@ -30,14 +31,33 @@ export default function UserListModal({
   };
 
   const handleDelete = async (userId) => {
-    if (!confirm("Are you sure you want to delete this user?")) return;
+    const user = users.find(u => u.id === userId);
+    
+    if (!confirm(`⚠️ PERMANENTLY DELETE "${user.username}"?\n\nThis action CANNOT be undone!`)) {
+      return;
+    }
+
+    // Double confirmation for safety
+    if (!confirm(`Are you ABSOLUTELY SURE you want to permanently delete "${user.username}"?`)) {
+      return;
+    }
 
     const result = await onDeleteUser(userId);
     if (result.success) {
-      alert("User deleted successfully");
+      alert("User permanently deleted");
     } else {
-      alert("Error deleting user");
+      const errorMsg = result.error?.response?.data?.detail || "Error deleting user";
+      alert(`Error: ${errorMsg}`);
     }
+  };
+
+  const handleCancelEdit = () => {
+    setEditingUserId(null);
+  };
+
+  const handleClose = () => {
+    setEditingUserId(null); // Reset editing state when closing modal
+    onClose();
   };
 
   return (
@@ -68,49 +88,84 @@ export default function UserListModal({
                           className="user-edit-input"
                           placeholder="Email"
                         />
-                        <button
-                          type="button"
-                          onClick={() => onUserFieldChange(user.id, 'is_admin', !user.is_admin)}
-                          className={`admin-toggle-inline ${user.is_admin ? 'admin' : 'non-admin'}`}
-                        >
-                          {user.is_admin ? 'Admin' : 'Regular User'}
-                        </button>
+                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            onClick={() => onUserFieldChange(user.id, 'is_admin', !user.is_admin)}
+                            className={`admin-toggle-inline ${user.is_admin ? 'admin' : 'non-admin'}`}
+                            style={{ minWidth: '120px' }}
+                          >
+                            {user.is_admin ? 'Admin' : 'User'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onUserFieldChange(user.id, 'status', user.status === 'active' ? 'inactive' : 'active')}
+                            className={`status-toggle ${user.status === 'active' ? 'active' : 'inactive'}`}
+                            style={{ minWidth: '120px', cursor: 'pointer' }}
+                          >
+                            {user.status === 'active' ? 'Active' : 'Inactive'}
+                          </button>
+                        </div>
                       </>
                     ) : (
                       <>
                         <span className="user-item-name">{user.username}</span>
                         <span className="user-item-email">{user.email}</span>
-                        <span className={`user-role-badge ${user.is_admin ? 'admin' : 'user'}`}>
-                          {user.is_admin ? 'Admin' : 'User'}
-                        </span>
+                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                          <span 
+                            className={`user-role-badge ${user.is_admin ? 'admin' : 'user'}`}
+                            style={{ minWidth: '120px', textAlign: 'center' }}
+                          >
+                            {user.is_admin ? 'Admin' : 'User'}
+                          </span>
+                          <span 
+                            className={`status-label ${user.status === 'active' ? 'active' : 'inactive'}`}
+                            style={{ minWidth: '120px', textAlign: 'center' }}
+                          >
+                            {user.status === 'active' ? 'Active' : 'Inactive'}
+                          </span>
+                        </div>
                       </>
                     )}
                   </div>
                   <div className="user-item-actions">
                     {editingUserId === user.id ? (
-                      <button
-                        onClick={() => handleSaveEdit(user)}
-                        className="btn-icon btn-success"
-                        title="Save"
-                      >
-                        <Save size={16} />
-                      </button>
+                      <>
+                        <button
+                          onClick={() => handleSaveEdit(user)}
+                          className="btn-icon btn-success"
+                          title="Save"
+                        >
+                          <Save size={16} />
+                        </button>
+                        <button
+                          onClick={handleCancelEdit}
+                          className="btn-icon"
+                          title="Cancel"
+                        >
+                          <X size={16} />
+                        </button>
+                      </>
                     ) : (
-                      <button
-                        onClick={() => setEditingUserId(user.id)}
-                        className="btn-icon"
-                        title="Edit"
-                      >
-                        <Edit2 size={16} />
-                      </button>
+                      <>
+                        <button
+                          onClick={() => setEditingUserId(user.id)}
+                          className="btn-icon"
+                          title="Edit"
+                          disabled={user.id === 1}
+                        >
+                          <Edit2 size={16} />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(user.id)}
+                          className="btn-icon btn-danger"
+                          title="Permanently Delete User"
+                          disabled={user.id === 1}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </>
                     )}
-                    <button
-                      onClick={() => handleDelete(user.id)}
-                      className="btn-icon btn-danger"
-                      title="Delete"
-                    >
-                      <Trash2 size={16} />
-                    </button>
                   </div>
                 </li>
               ))}
@@ -121,7 +176,7 @@ export default function UserListModal({
         </div>
 
         <div className="modal-buttons">
-          <button onClick={onClose} className="btn-cancel">
+          <button onClick={handleClose} className="btn-cancel">
             Close
           </button>
         </div>

@@ -1,98 +1,111 @@
-import axios from "axios";
+import axios from 'axios';
 
-const BASE_URL = "http://localhost:8000";
+const API_BASE_URL = 'http://localhost:8000';
 
-// Sessions API
+// Sessions API - updated to include user_id
 export const sessionsAPI = {
-  checkEmpty: (deptId) => 
-    axios.get(`${BASE_URL}/sessions/check-empty?dept_id=${deptId}`),
-  
-  list: (deptId) => 
-    axios.get(`${BASE_URL}/sessions?dept_id=${deptId}`),
-  
-  create: (deptId, title) => {
+  list: (deptId, userId) => axios.get(`${API_BASE_URL}/sessions`, { params: { dept_id: deptId, user_id: userId } }),
+  create: (deptId, userId, title) => {
     const formData = new FormData();
-    formData.append("dept_id", deptId);
-    formData.append("title", title);
-    return axios.post(`${BASE_URL}/sessions`, formData);
+    formData.append('dept_id', deptId);
+    formData.append('user_id', userId);
+    formData.append('title', title);
+    return axios.post(`${API_BASE_URL}/sessions`, formData);
   },
-  
-  getMessages: (sessionId) => 
-    axios.get(`${BASE_URL}/sessions/${sessionId}/messages`),
-};
-
-// Documents API
-export const documentsAPI = {
-  list: (deptId) => 
-    axios.get(`${BASE_URL}/files?dept_id=${deptId}`),
-  
-  get: (fileId) => 
-    axios.get(`${BASE_URL}/files/${fileId}`),
-  
-  upload: (file, deptId, fileHeading, startDate, endDate) => {
+  getMessages: (sessionId) => axios.get(`${API_BASE_URL}/sessions/${sessionId}/messages`),
+  updateTitle: (sessionId, title) => {
     const formData = new FormData();
-    formData.append("file", file);
-    formData.append("dept_id", deptId);
-    formData.append("file_heading", fileHeading);
-    formData.append("start_date", startDate);
-    formData.append("end_date", endDate);
-    return axios.post(`${BASE_URL}/upload`, formData);
+    formData.append('title', title);
+    return axios.put(`${API_BASE_URL}/sessions/${sessionId}`, formData);
   },
-  
-  update: (fileId, data) => {
-    const formData = new URLSearchParams();
-    Object.keys(data).forEach(key => {
-      if (data[key] !== null && data[key] !== undefined) {
-        formData.append(key, data[key]);
-      }
-    });
-    return axios.put(`${BASE_URL}/files/${fileId}`, formData);
-  },
-  
-  delete: (fileId) => 
-    axios.delete(`${BASE_URL}/files/${fileId}`),
-};
-
-// Users API
-export const usersAPI = {
-  list: () => 
-    axios.get(`${BASE_URL}/users`),
-  
-  create: (username, email, password, departmentId, isAdmin) => {
-    const formData = new FormData();
-    formData.append("username", username);
-    formData.append("email", email);
-    formData.append("password", password);
-    formData.append("department_id", departmentId);
-    formData.append("is_admin", isAdmin);
-    return axios.post(`${BASE_URL}/users`, formData);
-  },
-  
-  update: (userId, data) => {
-    const formData = new URLSearchParams();
-    Object.keys(data).forEach(key => {
-      if (data[key] !== null && data[key] !== undefined) {
-        formData.append(key, data[key]);
-      }
-    });
-    return axios.put(`${BASE_URL}/users/${userId}`, formData);
-  },
-  
-  delete: (userId) => 
-    axios.delete(`${BASE_URL}/users/${userId}`),
+  checkEmpty: (deptId, userId) => axios.get(`${API_BASE_URL}/sessions/check-empty`, { params: { dept_id: deptId, user_id: userId } }),
 };
 
 // Chat API
 export const chatAPI = {
   send: (query, deptId, sessionId, userId) => {
     const formData = new FormData();
-    formData.append("query", query);
-    formData.append("dept_id", deptId);
-    formData.append("session_id", sessionId);
-    formData.append("user_id", userId);
-    return axios.post(`${BASE_URL}/chat`, formData);
+    formData.append('query', query);
+    formData.append('dept_id', deptId);
+    formData.append('session_id', sessionId);
+    formData.append('user_id', userId);
+    return axios.post(`${API_BASE_URL}/chat`, formData);
   },
 };
 
-export const getUploadUrl = (filename) => 
-  `${BASE_URL}/uploads/${encodeURIComponent(filename)}`;
+// Documents API
+export const documentsAPI = {
+  list: (deptId) => axios.get(`${API_BASE_URL}/files`, { params: { dept_id: deptId } }),
+// In api.js - documentsAPI.upload
+  upload: (file, deptId, heading, startDate, endDate, userId) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('dept_id', deptId);
+    formData.append('file_heading', heading);
+    formData.append('start_date', startDate);
+    formData.append('end_date', endDate);
+    formData.append('user_id', userId);  // ADD THIS
+    return axios.post(`${API_BASE_URL}/upload`, formData);
+  },
+  get: (fileId) => axios.get(`${API_BASE_URL}/files/${fileId}`),
+  update: (fileId, updates) => {
+    const formData = new FormData();
+    Object.keys(updates).forEach(key => {
+      if (updates[key] !== null && updates[key] !== undefined) {
+        formData.append(key, updates[key]);
+      }
+    });
+    return axios.put(`${API_BASE_URL}/files/${fileId}`, formData);
+  },
+  delete: (fileId) => axios.delete(`${API_BASE_URL}/files/${fileId}`),
+};
+
+// Users API - updated with toggle status
+export const usersAPI = {
+  list: () => axios.get(`${API_BASE_URL}/users`),
+  create: (username, email, password, deptId, isAdmin) => {
+    const formData = new FormData();
+    formData.append('username', username);
+    formData.append('email', email);
+    formData.append('password', password);
+    formData.append('department_id', deptId);
+    formData.append('is_admin', isAdmin);
+    return axios.post(`${API_BASE_URL}/users`, formData);
+  },
+  update: (userId, updates) => {
+    const formData = new FormData();
+    Object.keys(updates).forEach(key => {
+      if (updates[key] !== null && updates[key] !== undefined) {
+        formData.append(key, updates[key]);
+      }
+    });
+    return axios.put(`${API_BASE_URL}/users/${userId}`, formData);
+  },
+  delete: (userId) => axios.delete(`${API_BASE_URL}/users/${userId}`),
+  toggleStatus: (userId) => axios.patch(`${API_BASE_URL}/users/${userId}/toggle-status`),
+};
+
+// Auth API
+export const authAPI = {
+  login: (email, password) => {
+    const formData = new FormData();
+    formData.append('email', email);
+    formData.append('password', password);
+    return axios.post(`${API_BASE_URL}/auth/login`, formData);
+  },
+  signup: (username, email, password) => {
+    const formData = new FormData();
+    formData.append('username', username);
+    formData.append('email', email);
+    formData.append('password', password);
+    return axios.post(`${API_BASE_URL}/auth/signup`, formData);
+  },
+};
+
+// Departments API
+export const departmentsAPI = {
+  list: () => axios.get(`${API_BASE_URL}/departments`),
+};
+
+// Helper function to get upload URL
+export const getUploadUrl = (filename) => `${API_BASE_URL}/uploads/${filename}`;

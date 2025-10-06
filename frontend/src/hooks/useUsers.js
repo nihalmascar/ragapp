@@ -1,25 +1,21 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { usersAPI } from '../services/api';
 
-export const useUsers = () => {
+export function useUsers() {
   const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(false);
 
   const fetchUsers = async () => {
-    setLoading(true);
     try {
       const res = await usersAPI.list();
       setUsers(res.data);
     } catch (error) {
       console.error("Error fetching users:", error);
-    } finally {
-      setLoading(false);
     }
   };
 
-  const createUser = async (username, email, password, departmentId, isAdmin) => {
+  const createUser = async (username, email, password, deptId, isAdmin) => {
     try {
-      await usersAPI.create(username, email, password, departmentId, isAdmin);
+      await usersAPI.create(username, email, password, deptId, isAdmin);
       await fetchUsers();
       return { success: true };
     } catch (error) {
@@ -28,9 +24,10 @@ export const useUsers = () => {
     }
   };
 
-  const updateUser = async (userId, data) => {
+  const updateUser = async (userId, updates) => {
     try {
-      await usersAPI.update(userId, data);
+      await usersAPI.update(userId, updates);
+      // Refetch users to get updated data including status changes
       await fetchUsers();
       return { success: true };
     } catch (error) {
@@ -50,13 +47,28 @@ export const useUsers = () => {
     }
   };
 
+  const toggleUserStatus = async (userId) => {
+    try {
+      const res = await usersAPI.toggleStatus(userId);
+      await fetchUsers();
+      return { success: true, newStatus: res.data.new_status };
+    } catch (error) {
+      console.error("Error toggling user status:", error);
+      return { success: false, error };
+    }
+  };
+
+  useEffect(() => {
+    fetchUsers();
+  }, []);
+
   return {
     users,
-    loading,
     fetchUsers,
     createUser,
     updateUser,
     deleteUser,
+    toggleUserStatus,
     setUsers,
   };
-};
+}
